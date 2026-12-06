@@ -18,12 +18,23 @@ android {
 
     // 항상 같은 키로 서명해야 기록을 지우지 않고 업데이트할 수 있어요.
     // 개인 테스트용 키예요. 구글 플레이에 올릴 때는 따로 만든 비공개 키를 써야 해요.
+    // 정식 배포용 키: 저장소에 넣지 않고, 빌드할 때 환경 변수로만 받아요 (README '정식 배포' 참고).
+    def relStore = System.getenv('RELEASE_STORE_FILE')
+
     signingConfigs {
         shared {
             storeFile rootProject.file('signing/donjeongri.jks')
             storePassword 'donjeongri-dev'
             keyAlias 'donjeongri'
             keyPassword 'donjeongri-dev'
+        }
+        if (relStore) {
+            release {
+                storeFile file(relStore)
+                storePassword System.getenv('RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('RELEASE_KEY_PASSWORD')
+            }
         }
     }
 
@@ -33,6 +44,9 @@ android {
         }
         release {
             minifyEnabled false
+            if (relStore) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 

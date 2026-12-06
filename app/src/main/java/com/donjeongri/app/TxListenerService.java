@@ -53,8 +53,13 @@ public class TxListenerService extends NotificationListenerService {
             t.memo = r.memo;
             t.amt = r.amt;
             t.auto = true;
+            // 사장님이 전에 이 가맹점·보낸 사람을 분류해 둔 적이 있으면 그 분류를 써요.
+            Db.Rule rule = db.getRule(r.type, r.memo);
+            if (rule != null) { t.cat = rule.cat; t.side = rule.side; t.fixed = rule.fixed; }
             db.insert(t);
             changed();
+            Notifier.recorded(this, t);
+            Notifier.checkBudget(this, db, t);
         } catch (Exception ignored) {
             // 알림 하나를 못 읽어도 서비스는 계속 돌아가야 해요.
         }
@@ -72,6 +77,7 @@ public class TxListenerService extends NotificationListenerService {
         if (target == null) return;
         db.delete(target.id);
         changed();
+        Notifier.canceled(this, target);
     }
 
     private void changed() {
