@@ -359,6 +359,9 @@ public class MainActivity extends Activity {
         m.getMenu().add(0, 1, 0, "백업 파일 내보내기 (CSV)");
         m.getMenu().add(0, 2, 1, "알림 접근 권한 설정");
         m.getMenu().add(0, 3, 2, "모든 기록 지우기");
+        String ver = "";
+        try { ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
+        m.getMenu().add(0, 4, 3, "버전 " + ver).setEnabled(false);
         m.setOnMenuItemClickListener(it -> {
             if (it.getItemId() == 1) exportCsv();
             if (it.getItemId() == 2) openListenerSettings();

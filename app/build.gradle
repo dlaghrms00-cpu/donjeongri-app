@@ -10,11 +10,27 @@ android {
         applicationId 'com.donjeongri.app'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        // GitHub에서 빌드할 때마다 번호가 1씩 올라가서, 새 파일을 깔면 업데이트로 인식돼요.
+        def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode run
+        versionName "1.0.${run}"
+    }
+
+    // 항상 같은 키로 서명해야 기록을 지우지 않고 업데이트할 수 있어요.
+    // 개인 테스트용 키예요. 구글 플레이에 올릴 때는 따로 만든 비공개 키를 써야 해요.
+    signingConfigs {
+        shared {
+            storeFile rootProject.file('signing/donjeongri.jks')
+            storePassword 'donjeongri-dev'
+            keyAlias 'donjeongri'
+            keyPassword 'donjeongri-dev'
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.shared
+        }
         release {
             minifyEnabled false
         }
