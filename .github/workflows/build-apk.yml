@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,10 +23,23 @@ jobs:
           gradle-version: '8.9'
 
       - name: APK 빌드
-        run: gradle assembleDebug --no-daemon
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk donjeongri.apk
 
-      - name: APK 올리기
+      - name: APK 올리기 (Actions)
         uses: actions/upload-artifact@v4
         with:
           name: donjeongri-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: donjeongri.apk
+
+      - name: 릴리스 페이지에 올리기
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest donjeongri.apk \
+            --title "돈정리 가계부 최신 버전" \
+            --notes "휴대폰에서 donjeongri.apk를 눌러 내려받고 설치하세요. 자세한 방법은 README를 보세요." \
+            --target "${{ github.sha }}"
