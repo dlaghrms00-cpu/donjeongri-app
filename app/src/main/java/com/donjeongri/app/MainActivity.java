@@ -250,6 +250,17 @@ public class MainActivity extends Activity {
         if (txt == null || txt.length() == 0) { toast("먼저 알림이나 문자를 길게 눌러 복사해 주세요."); return; }
         Parser.Result r = Parser.parse(txt.toString());
         if (r == null) { toast("금액이나 결제·입금 내용을 찾지 못했어요. 직접 적어 주세요."); openEditor(null); return; }
+        if ("cancel".equals(r.type)) {
+            Db.Tx target = db.findCancelTarget(r.amt, r.memo);
+            if (target == null) { toast("승인취소 알림이에요. 지울 원래 기록을 찾지 못했어요."); return; }
+            String name = (target.memo == null || target.memo.isEmpty()) ? target.cat : target.memo;
+            new AlertDialog.Builder(this)
+                    .setTitle("승인취소 알림이에요")
+                    .setMessage(target.date + " " + name + " -" + won(target.amt) + " 기록을 지울까요?")
+                    .setPositiveButton("지우기", (q, w) -> { db.delete(target.id); refresh(); toast("지웠어요."); })
+                    .setNegativeButton("취소", null).show();
+            return;
+        }
         Db.Tx t = new Db.Tx();
         t.id = 0;
         t.type = r.type; t.amt = r.amt; t.memo = r.memo; t.cat = r.cat;

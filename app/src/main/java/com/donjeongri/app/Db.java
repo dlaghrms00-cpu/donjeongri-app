@@ -61,14 +61,46 @@ public final class Db extends SQLiteOpenHelper {
 
     public void deleteAll() { getWritableDatabase().delete("tx", null, null); }
 
-    /** 같은 금액·종류가 최근 몇 분 안에 자동 기록됐는지 (문자와 앱 알림이 함께 올 때 중복 방지) */
-    public boolean recentDuplicate(String type, long amt, long withinMs) {
+    /**
+     * 최근 몇 분 안에 같은 거래가 자동 기록됐는지 (문자와 앱 알림이 함께 올 때 중복 방지).
+     * 종류·금액이 같고, 가맹점이 같거나 한쪽이 비어 있거나 한쪽이 다른 쪽을 포함하면 같은 거래로 봐요.
+     * 그래서 같은 금액이라도 가맹점이 다르면 둘 다 기록돼요.
+     */
+    public boolean recentDuplicate(String type, long amt, String memo, long withinMs) {
         long since = System.currentTimeMillis() - withinMs;
+        String m = memo == null ? "" : memo.trim();
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT 1 FROM tx WHERE type=? AND amt=? AND auto=1 AND created>=? LIMIT 1",
+                "SELECT memo FROM tx WHERE type=? AND amt=? AND auto=1 AND created>=?",
                 new String[]{type, String.valueOf(amt), String.valueOf(since)})) {
-            return c.moveToFirst();
+            while (c.moveToNext()) {
+                String o = c.isNull(0) ? "" : c.getString(0).trim();
+                if (m.isEmpty() || o.isEmpty() || m.contains(o) || o.contains(m)) return true;
+            }
         }
+        return false;
+    }
+
+    /**
+     * 승인취소 알림에 맞는 원래 지출 기록을 찾아요.
+     * 금액이 같은 최근 30일 안의 지출 중 가맹점이 같은 가장 최근 기록을 골라요.
+     * 취소 알림에 가맹점이 없으면 같은 금액의 가장 최근 기록을 골라요.
+     */
+    public Tx findCancelTarget(long amt, String memo) {
+        String since = java.time.LocalDate.now().minusDays(30).toString();
+        String m = memo == null ? "" : memo.trim();
+        List<Tx> list = query("SELECT * FROM tx WHERE type='out' AND amt=? AND date>=? ORDER BY date DESC, time DESC, id DESC",
+                new String[]{String.valueOf(amt), since});
+        if (list.isEmpty()) return null;
+        if (m.isEmpty()) return list.get(0);
+        for (Tx t : list) {
+            String o = t.memo == null ? "" : t.memo.trim();
+            if (!o.isEmpty() && (o.contains(m) || m.contains(o))) return t;
+        }
+        // 가맹점이 다른 기록은 지우지 않아요. 가맹점이 비어 있는 기록만 대신 골라요.
+        for (Tx t : list) {
+            if (t.memo == null || t.memo.trim().isEmpty()) return t;
+        }
+        return null;
     }
 
     public List<Tx> month(String ym) {

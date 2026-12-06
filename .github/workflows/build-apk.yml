@@ -22,6 +22,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: 알림 인식 규칙 테스트
+        run: |
+          mkdir -p build/parser-test
+          javac -encoding UTF-8 -d build/parser-test app/src/main/java/com/donjeongri/app/Parser.java tests/ParserTest.java
+          java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp build/parser-test ParserTest
+
       - name: APK 빌드
         run: |
           gradle assembleDebug --no-daemon
